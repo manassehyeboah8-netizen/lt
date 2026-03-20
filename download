@@ -1,0 +1,137 @@
+import streamlit as st
+import pandas as pd
+import json
+import os
+
+st.set_page_config(
+    page_title="Visualizations",
+    page_icon="📈",
+)
+
+st.title("Data Visualizations 📈")
+st.write("This page displays graphs based on the collected data.")
+
+
+# DATA LOADING
+
+st.divider()
+st.header("Load Data")
+
+try:
+    if os.path.exists("data.csv"):
+        csv_df = pd.read_csv("data.csv")
+    else:
+        csv_df = pd.DataFrame()
+except:
+    csv_df = pd.DataFrame()
+
+try:
+    with open("data.json") as f:
+        json_data = json.load(f)
+except:
+    json_data = {}
+
+st.success("Data loaded successfully!")
+
+
+# GRAPH CREATION
+
+st.divider()
+st.header("Graphs")
+
+
+# GRAPH 1: STATIC GRAPH (JSON)
+
+st.subheader("Graph 1: Weekly Water Consumption")
+
+if json_data:
+    labels = [item["label"] for item in json_data["data_points"]]
+    values = [item["value"] for item in json_data["data_points"]]
+
+    st.bar_chart(values)  
+
+    st.write("Uses JSON data to show water consumption for each day.")
+else:
+    st.warning("JSON data not available.")
+
+
+# GRAPH 2: DYNAMIC GRAPH (CSV)
+
+st.subheader("Graph 2: Average Water Intake")
+
+if not csv_df.empty:
+
+    
+    if "days" not in st.session_state:
+        st.session_state.days = list(csv_df.columns)
+
+    
+    selected_days = st.multiselect(  #NEW
+        "Select days:",
+        csv_df.columns,
+        default=st.session_state.days
+    )
+
+    chart_type = st.selectbox(  #NEW
+        "Choose chart type:",
+        ["Bar", "Line"]
+    )
+
+    
+    st.session_state.days = selected_days
+
+    if selected_days:
+        avg_values = csv_df[selected_days].mean()
+
+        if chart_type == "Bar":
+            st.bar_chart(avg_values)
+        else:
+            st.line_chart(avg_values)
+
+        st.write("Shows the average water intake based on days selected.")
+
+        # EXTRA CREDIT
+        st.metric("Mean", round(avg_values.mean(), 2))  #NEW
+        st.metric("Median", round(avg_values.median(), 2))  #NEW
+
+else:
+    st.warning("CSV data not available.")
+
+
+# GRAPH 3: DYNAMIC GRAPH (JSON)
+
+st.subheader("Graph 3: Filtered Water Data")
+
+if json_data:
+
+    labels = [item["label"] for item in json_data["data_points"]]
+    values = [item["value"] for item in json_data["data_points"]]
+
+    if "min_val" not in st.session_state:
+        st.session_state.min_val = 0
+
+    if "max_val" not in st.session_state:
+        st.session_state.max_val = 10
+
+    min_val = st.slider("Minimum cups", 0, 10, st.session_state.min_val)  #NEW
+    max_val = st.slider("Maximum cups", 0, 10, st.session_state.max_val)  #NEW
+
+    st.session_state.min_val = min_val
+    st.session_state.max_val = max_val
+
+    filtered_values = []
+    filtered_labels = []
+
+    for i in range(len(values)):
+        if min_val <= values[i] <= max_val:
+            filtered_values.append(values[i])
+            filtered_labels.append(labels[i])
+
+    if filtered_values:
+        st.line_chart(filtered_values)
+        st.write("This graph updates based on the selected value range.")
+    else:
+        st.warning("No data in selected range.")
+
+else:
+    st.warning("JSON data not available.")
